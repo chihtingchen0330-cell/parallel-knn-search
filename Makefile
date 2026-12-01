@@ -34,7 +34,7 @@ INC    = -Isrc
 COMMON = src/common/vecio.c src/common/cli.c src/common/kernels.c
 HDRS   = $(wildcard src/common/*.h)
 
-TARGETS = $(BIN)/knn_serial $(BIN)/test_topk
+TARGETS = $(BIN)/knn_serial $(BIN)/knn_omp $(BIN)/test_topk
 
 all: $(TARGETS)
 
@@ -43,6 +43,9 @@ $(BIN):
 
 $(BIN)/knn_serial: src/knn_serial.c $(COMMON) $(HDRS) | $(BIN)
 	$(CC) $(CFLAGS) $(INC) -o $@ src/knn_serial.c $(COMMON) $(LDLIBS)
+
+$(BIN)/knn_omp: src/knn_omp.c $(COMMON) $(HDRS) | $(BIN)
+	$(CC) $(CFLAGS) -fopenmp $(INC) -o $@ src/knn_omp.c $(COMMON) $(LDLIBS)
 
 $(BIN)/test_topk: tests/test_topk.c src/common/topk.h | $(BIN)
 	$(CC) $(CFLAGS) $(INC) -o $@ tests/test_topk.c

@@ -12,6 +12,13 @@
 #define GEMM_QB 256
 #define GEMM_NB 2048
 
+void knn_blas_single_thread(void)
+{
+#ifdef KNN_USE_BLAS
+    openblas_set_num_threads(1);
+#endif
+}
+
 int knn_method_parse(const char *s)
 {
     if (!strcmp(s, "naive"))
@@ -187,10 +194,16 @@ static void scan_gemm(const float *base, const float *bnorm, size_t n, int64_t i
 
 void knn_scan(knn_method_t m, const float *base, const float *bnorm, size_t n, int64_t id_base,
               const float *query, const float *qnorm, size_t nq, int d,
-              topk_t *heaps, float *work) {
-    switch (m) {
-    case KNN_NAIVE: scan_naive(base, n, id_base, query, nq, d, heaps); break;
-    case KNN_BLOCKED: scan_blocked(base, bnorm, n, id_base, query, qnorm, nq, d, heaps, work); break;
+              topk_t *heaps, float *work)
+{
+    switch (m)
+    {
+    case KNN_NAIVE:
+        scan_naive(base, n, id_base, query, nq, d, heaps);
+        break;
+    case KNN_BLOCKED:
+        scan_blocked(base, bnorm, n, id_base, query, qnorm, nq, d, heaps, work);
+        break;
     case KNN_GEMM:
 #ifdef KNN_USE_BLAS
         scan_gemm(base, bnorm, n, id_base, query, qnorm, nq, d, heaps, work);

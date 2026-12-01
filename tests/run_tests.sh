@@ -2,6 +2,7 @@
 # Run all correctness tests: every version must match ground truth exactly.
 set -euo pipefail
 export OPENBLAS_NUM_THREADS=1
+export OMP_NUM_THREADS=4
 
 cd "$(dirname "$0")/.."
 
@@ -27,6 +28,11 @@ check() {
 for m in naive blocked; do check serial_$m ./bin/knn_serial -m $m; done
 
 if [[ ${BLAS:-1} == 1 ]]; then check serial_gemm ./bin/knn_serial -m gemm; fi
+
+for s in query db; do
+    for m in naive blocked; do OMP_NUM_THREADS=4 check omp_${s}_$m ./bin/knn_omp -s $s -m $m; done
+    if [[ ${BLAS:-1} == 1 ]]; then OMP_NUM_THREADS=4 check omp_${s}_gemm ./bin/knn_omp -s $s -m gemm; fi
+done
 
 if [[ $fail -ne 0 ]]; then echo "SOME TESTS FAILED"; exit 1; fi
 echo "ALL TESTS PASSED"

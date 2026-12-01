@@ -10,6 +10,8 @@ typedef struct
     const char *query_path;
     const char *out_path; // optional: save result ids
     const char *method;
+    const char *strategy; // omp: query | db
+
     int k;
     size_t nq_limit; // 0 = use all queries
 } knn_args_t;

@@ -12,6 +12,7 @@ static void usage(const char *prog)
             "  -q  query vectors\n"
             "  -k  neighbors per query (default 10)\n"
             "  -m  kernel: naive | blocked | gemm (default blocked)\n"
+            "  -s  parallel strategy: query | db (default query)\n"
             "  -n  use only the first NQ queries\n"
             "  -o  save result ids (.ivecs)\n",
             prog);
@@ -22,10 +23,11 @@ void knn_parse_args(int argc, char **argv, knn_args_t *a)
 {
     a->base_path = a->query_path = a->out_path = NULL;
     a->method = "blocked";
+    a->strategy = "query";
     a->k = 10;
     a->nq_limit = 0;
     int c;
-    while ((c = getopt(argc, argv, "b:q:k:m:n:o:h")) != -1)
+    while ((c = getopt(argc, argv, "b:q:k:m:n:o:s:h")) != -1)
     {
         switch (c)
         {
@@ -40,6 +42,9 @@ void knn_parse_args(int argc, char **argv, knn_args_t *a)
             break;
         case 'm':
             a->method = optarg;
+            break;
+        case 's':
+            a->strategy = optarg;
             break;
         case 'n':
             a->nq_limit = (size_t)atoll(optarg);

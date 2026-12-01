@@ -13,6 +13,9 @@ typedef enum
     KNN_GEMM = 2
 } knn_method_t;
 
+// force BLAS to run single-threaded (we control parallelism ourselves)
+void knn_blas_single_thread(void);
+
 int knn_method_parse(const char *s); // -1 if unknown
 const char *knn_method_name(knn_method_t m);
 
