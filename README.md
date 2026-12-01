@@ -1,5 +1,7 @@
 # Parallel Exact k-NN Vector Search (MPI · OpenMP · CUDA)
 
+[![tests](https://github.com/chihtingchen0330-cell/parallel-knn-search/actions/workflows/ci.yml/badge.svg)](https://github.com/chihtingchen0330-cell/parallel-knn-search/actions/workflows/ci.yml)
+
 CSCI 596 final project, Fall 2026 · Chih-Ting Chen
 
 Exact (brute-force) top-k nearest-neighbor search over large vector datasets,
