@@ -1,5 +1,8 @@
+#!/usr/bin/env bash
 # Run all correctness tests: every version must match ground truth exactly.
 set -euo pipefail
+export OPENBLAS_NUM_THREADS=1
+
 cd "$(dirname "$0")/.."
 
 DATA=data/test_small
@@ -22,6 +25,8 @@ check() {
 }
 
 for m in naive blocked; do check serial_$m ./bin/knn_serial -m $m; done
+
+if [[ ${BLAS:-1} == 1 ]]; then check serial_gemm ./bin/knn_serial -m gemm; fi
 
 if [[ $fail -ne 0 ]]; then echo "SOME TESTS FAILED"; exit 1; fi
 echo "ALL TESTS PASSED"

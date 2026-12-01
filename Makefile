@@ -18,6 +18,17 @@ CFLAGS = -O3 $(ARCH) -std=gnu11 -Wall -Wextra
 CFLAGS += -fopenmp-simd
 LDLIBS = -lm
 
+BLAS ?= 1
+ifeq ($(BLAS),1)
+  CFLAGS += -DKNN_USE_BLAS
+  LDLIBS += -lopenblas
+  ifeq ($(shell uname -s),Darwin)
+    OPENBLAS := $(shell brew --prefix openblas)
+    CFLAGS += -I$(OPENBLAS)/include
+    LDLIBS += -L$(OPENBLAS)/lib
+  endif
+endif
+
 BIN    = bin
 INC    = -Isrc
 COMMON = src/common/vecio.c src/common/cli.c src/common/kernels.c
@@ -37,7 +48,7 @@ $(BIN)/test_topk: tests/test_topk.c src/common/topk.h | $(BIN)
 	$(CC) $(CFLAGS) $(INC) -o $@ tests/test_topk.c
 
 test: all
-	./tests/run_tests.sh
+	BLAS=$(BLAS) ./tests/run_tests.sh
 
 clean:
 	rm -rf $(BIN)

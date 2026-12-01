@@ -2,9 +2,15 @@
 
 #include <stdio.h>
 #include <string.h>
+#ifdef KNN_USE_BLAS
+#include <cblas.h>
+#endif
 
 #define BLK_QB 64
 #define BLK_NB 512
+// larger tiles for GEMM to reduce BLAS call overhead
+#define GEMM_QB 256
+#define GEMM_NB 2048
 
 int knn_method_parse(const char *s)
 {
@@ -12,6 +18,15 @@ int knn_method_parse(const char *s)
         return KNN_NAIVE;
     if (!strcmp(s, "blocked"))
         return KNN_BLOCKED;
+    if (!strcmp(s, "gemm"))
+    {
+#ifdef KNN_USE_BLAS
+        return KNN_GEMM;
+#else
+        fprintf(stderr, "gemm not built: rebuild with BLAS=1\n");
+        return -1;
+#endif
+    }
     return -1;
 }
 
@@ -44,7 +59,11 @@ void knn_norms(const float *x, size_t n, int d, float *norms)
 
 size_t knn_work_size(knn_method_t m)
 {
-    return m == KNN_BLOCKED ? (size_t)BLK_QB * BLK_NB : 1;
+    if (m == KNN_BLOCKED)
+        return (size_t)BLK_QB * BLK_NB;
+    if (m == KNN_GEMM)
+        return (size_t)GEMM_QB * GEMM_NB;
+    return 1;
 }
 
 static void scan_naive(const float *base, size_t n, int64_t id_base, const float *query,
@@ -146,22 +165,41 @@ static void scan_blocked(const float *base, const float *bnorm, size_t n, int64_
     }
 }
 
+#ifdef KNN_USE_BLAS
+static void scan_gemm(const float *base, const float *bnorm, size_t n, int64_t id_base,
+                      const float *query, const float *qnorm, size_t nq, int d,
+                      topk_t *heaps, float *ip)
+{
+    for (size_t q0 = 0; q0 < nq; q0 += GEMM_QB)
+    {
+        size_t qn = nq - q0 < GEMM_QB ? nq - q0 : GEMM_QB;
+        for (size_t i0 = 0; i0 < n; i0 += GEMM_NB)
+        {
+            size_t nb = n - i0 < GEMM_NB ? n - i0 : GEMM_NB;
+            // ip (qn x nb) = Q (qn x d) * B^T (d x nb)
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, (int)qn, (int)nb, d, 1.0f,
+                        query + q0 * d, d, base + i0 * d, d, 0.0f, ip, GEMM_NB);
+            push_tile(ip, GEMM_NB, qn, nb, qnorm + q0, bnorm + i0, id_base + (int64_t)i0, heaps + q0);
+        }
+    }
+}
+#endif
+
 void knn_scan(knn_method_t m, const float *base, const float *bnorm, size_t n, int64_t id_base,
               const float *query, const float *qnorm, size_t nq, int d,
-              topk_t *heaps, float *work)
-{
-    switch (m)
-    {
-    case KNN_NAIVE:
-        scan_naive(base, n, id_base, query, nq, d, heaps);
-        break;
-    case KNN_BLOCKED:
-        scan_blocked(base, bnorm, n, id_base, query, qnorm, nq, d, heaps, work);
-        break;
-    default:
+              topk_t *heaps, float *work) {
+    switch (m) {
+    case KNN_NAIVE: scan_naive(base, n, id_base, query, nq, d, heaps); break;
+    case KNN_BLOCKED: scan_blocked(base, bnorm, n, id_base, query, qnorm, nq, d, heaps, work); break;
+    case KNN_GEMM:
+#ifdef KNN_USE_BLAS
+        scan_gemm(base, bnorm, n, id_base, query, qnorm, nq, d, heaps, work);
+#endif
         break;
     }
 }
+
+// ---- exact refinement ----
 
 void knn_refine(const float *base, int64_t id_base, const float *query, size_t nq, int d,
                 topk_t *heaps)
