@@ -1,0 +1,15 @@
+# build outputs
+bin/
+*.o
+
+# datasets are generated or downloaded, never committed (they are hundreds of MB)
+data/*.fvecs
+data/*.ivecs
+data/sift/
+data/*.tar.gz
+
+# temporary results and cluster logs
+results/tmp/
+slurm-*.out
+__pycache__/
+.DS_Store
