@@ -66,7 +66,7 @@ void knn_print_report(const knn_report_t *r)
     double gflops = r->t_search > 0 ? flops / r->t_search * 1e-9 : 0.0;
     double qps = r->t_search > 0 ? r->nq / r->t_search : 0.0;
     printf("RESULT impl=%s method=%s n=%zu d=%d nq=%zu k=%d procs=%d threads=%d "
-           "t_load=%.6f t_search=%.6f t_comm=%.6f qps=%.2f gflops=%.3f\n",
+           "t_load=%.6f t_index=%.6f t_search=%.6f t_comm=%.6f qps=%.2f gflops=%.3f\n",
            r->impl, r->method, r->n, r->d, r->nq, r->k, r->procs, r->threads,
-           r->t_load, r->t_search, r->t_comm, qps, gflops);
+           r->t_load, r->t_index, r->t_search, r->t_comm, qps, gflops);
 }

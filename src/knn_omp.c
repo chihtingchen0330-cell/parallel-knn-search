@@ -74,16 +74,20 @@ int main(int argc, char **argv)
     for (size_t q = 0; q < nq; q++)
         topk_init(&heaps[q], pairs + q * kc, kc);
 
+    // index build: database norms in parallel, computed once
     t0 = wall_time();
-
-    // norms, in parallel
     if (m != KNN_NAIVE)
     {
 #pragma omp parallel for schedule(static)
         for (size_t s = 0; s < n; s += NCHUNK)
             knn_norms(base + s * d, n - s < NCHUNK ? n - s : NCHUNK, d, bnorm + s);
-        knn_norms(query, nq, d, qnorm);
     }
+    double t_index = wall_time() - t0;
+
+    // search
+    t0 = wall_time();
+    if (m != KNN_NAIVE)
+        knn_norms(query, nq, d, qnorm);
 
     if (!by_db)
     {
@@ -158,7 +162,8 @@ int main(int argc, char **argv)
         return 1;
 
     knn_report_t r = {by_db ? "omp_db" : "omp_query", knn_method_name(m), n, nq, d, k,
-                      1, T, t_load, t_search, 0.0};
+                      1, T, t_load, t_search, 0.0, t_index};
+
     knn_print_report(&r);
 
     free(base);

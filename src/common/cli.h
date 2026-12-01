@@ -26,6 +26,7 @@ typedef struct
     int d, k;
     int procs, threads;
     double t_load, t_search, t_comm; // seconds
+    double t_index;                  // database norms (index build, done once)
 } knn_report_t;
 
 void knn_print_report(const knn_report_t *r);

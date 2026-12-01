@@ -57,13 +57,16 @@ int main(int argc, char **argv)
     for (size_t q = 0; q < nq; q++)
         topk_init(&heaps[q], pairs + q * kc, kc);
 
-    // search (norms are included in the timing)
+    // index build: database norms, computed once
     t0 = wall_time();
     if (m != KNN_NAIVE)
-    {
         knn_norms(base, n, d, bnorm);
+    double t_index = wall_time() - t0;
+
+    // search
+    t0 = wall_time();
+    if (m != KNN_NAIVE)
         knn_norms(query, nq, d, qnorm);
-    }
     knn_scan(m, base, bnorm, n, 0, query, qnorm, nq, d, heaps, work);
     knn_refine(base, 0, query, nq, d, heaps);
     for (size_t q = 0; q < nq; q++)
@@ -74,7 +77,8 @@ int main(int argc, char **argv)
     if (args.out_path && ivecs_write(args.out_path, ids, nq, k) != 0)
         return 1;
 
-    knn_report_t r = {"serial", knn_method_name(m), n, nq, d, k, 1, 1, t_load, t_search, 0.0};
+    knn_report_t r = {"serial", knn_method_name(m), n, nq, d, k, 1, 1, t_load, t_search, 0.0, t_index};
+
     knn_print_report(&r);
 
     free(base);
