@@ -1,0 +1,27 @@
+# Run all correctness tests: every version must match ground truth exactly.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+DATA=data/test_small
+K=10
+if [[ ! -f ${DATA}_groundtruth.ivecs ]]; then
+    python3 data/gen_synthetic.py --n 20000 --nq 50 --d 64 --k 100 --out "$DATA" >/dev/null
+fi
+
+mkdir -p results/tmp
+fail=0
+
+./bin/test_topk || fail=1
+
+check() {  # check <name> <command...>
+    local name=$1; shift
+    local out=results/tmp/${name}.ivecs
+    echo "== $name"
+    "$@" -b ${DATA}_base.fvecs -q ${DATA}_query.fvecs -k $K -o "$out"
+    python3 tools/eval_recall.py "$out" ${DATA}_groundtruth.ivecs --k $K --min-recall 1.0 || fail=1
+}
+
+check serial_naive ./bin/knn_serial_naive
+
+if [[ $fail -ne 0 ]]; then echo "SOME TESTS FAILED"; exit 1; fi
+echo "ALL TESTS PASSED"

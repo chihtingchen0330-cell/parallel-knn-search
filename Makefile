@@ -1,0 +1,44 @@
+# Build:  make        Test:  make test        Clean:  make clean
+# Mac: Homebrew gcc (Apple's gcc is clang, no OpenMP). Linux/CARC: gcc
+ifeq ($(shell uname -s),Darwin)
+  CC := gcc-16
+else
+  CC := gcc
+endif
+MPICC ?= mpicc
+
+# Apple Silicon uses -mcpu=native, x86 uses -march=native
+ifeq ($(shell uname -m),arm64)
+  ARCH := -mcpu=native
+else
+  ARCH := -march=native
+endif
+
+CFLAGS = -O3 $(ARCH) -std=gnu11 -Wall -Wextra
+LDLIBS = -lm
+
+BIN    = bin
+INC    = -Isrc
+COMMON = src/common/vecio.c src/common/cli.c
+HDRS   = $(wildcard src/common/*.h)
+
+TARGETS = $(BIN)/knn_serial_naive $(BIN)/test_topk
+
+all: $(TARGETS)
+
+$(BIN):
+	mkdir -p $(BIN)
+
+$(BIN)/knn_serial_naive: src/knn_serial_naive.c $(COMMON) $(HDRS) | $(BIN)
+	$(CC) $(CFLAGS) $(INC) -o $@ src/knn_serial_naive.c $(COMMON) $(LDLIBS)
+
+$(BIN)/test_topk: tests/test_topk.c src/common/topk.h | $(BIN)
+	$(CC) $(CFLAGS) $(INC) -o $@ tests/test_topk.c
+
+test: all
+	./tests/run_tests.sh
+
+clean:
+	rm -rf $(BIN)
+
+.PHONY: all test clean
