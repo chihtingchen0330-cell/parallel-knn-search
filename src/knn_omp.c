@@ -19,6 +19,7 @@ int main(int argc, char **argv)
 {
     knn_args_t args;
     knn_parse_args(argc, argv, &args);
+    knn_blas_single_thread();
     int m = knn_method_parse(args.method);
     if (m < 0)
     {
