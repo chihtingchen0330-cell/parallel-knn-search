@@ -10,6 +10,7 @@ data/*.tar.gz
 
 # temporary results and cluster logs
 results/tmp/
+results/*.log
 slurm-*.out
 __pycache__/
 .DS_Store
