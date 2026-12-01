@@ -65,10 +65,23 @@ $(BIN)/knn_mpi: src/knn_mpi.c $(COMMON) $(HDRS) | $(BIN)
 $(BIN)/knn_hybrid: src/knn_mpi.c $(COMMON) $(HDRS) | $(BIN)
 	$(MPICC) $(CFLAGS) -fopenmp $(INC) -o $@ src/knn_mpi.c $(COMMON) $(LDLIBS)
 
+# CUDA: build on a GPU node with `make cuda` (not part of `all`, since Mac/CI have no nvcc)
+NVCC ?= nvcc
+CUDA_ARCH ?= -arch=native
+CUDA_OBJS = $(BIN)/cu_vecio.o $(BIN)/cu_cli.o $(BIN)/cu_kernels.o
+
+cuda: $(BIN)/knn_cuda
+
+$(BIN)/cu_%.o: src/common/%.c $(HDRS) | $(BIN)
+	$(CC) $(CFLAGS) $(INC) -c -o $@ $<
+
+$(BIN)/knn_cuda: src/knn_cuda.cu $(CUDA_OBJS) $(HDRS)
+	$(NVCC) -O3 $(CUDA_ARCH) $(INC) -o $@ src/knn_cuda.cu $(CUDA_OBJS) -lcublas $(LDLIBS)
+
 test: all
 	BLAS=$(BLAS) ./tests/run_tests.sh
 
 clean:
 	rm -rf $(BIN)
 
-.PHONY: all test clean
+.PHONY: all test clean cuda

@@ -4,32 +4,41 @@
 
 #include <stddef.h>
 
-typedef struct
+#ifdef __cplusplus
+extern "C"
 {
-    const char *base_path;
-    const char *query_path;
-    const char *out_path; // optional: save result ids
-    const char *method;
-    const char *strategy; // omp: query | db
-    const char *merge;    // mpi: gather | reduce
+#endif
 
-    int k;
-    size_t nq_limit; // 0 = use all queries
-} knn_args_t;
+    typedef struct
+    {
+        const char *base_path;
+        const char *query_path;
+        const char *out_path; // optional: save result ids
+        const char *method;
+        const char *strategy; // omp: query | db
+        const char *merge;    // mpi: gather | reduce
 
-void knn_parse_args(int argc, char **argv, knn_args_t *a);
+        int k;
+        size_t nq_limit; // 0 = use all queries
+    } knn_args_t;
 
-typedef struct
-{
-    const char *impl;
-    const char *method;
-    size_t n, nq;
-    int d, k;
-    int procs, threads;
-    double t_load, t_search, t_comm; // seconds
-    double t_index;                  // database norms (index build, done once)
-} knn_report_t;
+    void knn_parse_args(int argc, char **argv, knn_args_t *a);
 
-void knn_print_report(const knn_report_t *r);
+    typedef struct
+    {
+        const char *impl;
+        const char *method;
+        size_t n, nq;
+        int d, k;
+        int procs, threads;
+        double t_load, t_search, t_comm; // seconds
+        double t_index;                  // database norms (index build, done once)
+    } knn_report_t;
 
+    void knn_print_report(const knn_report_t *r);
+
+#endif
+
+#ifdef __cplusplus
+}
 #endif
