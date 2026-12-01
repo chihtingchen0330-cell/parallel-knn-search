@@ -11,6 +11,7 @@ typedef struct
     const char *out_path; // optional: save result ids
     const char *method;
     const char *strategy; // omp: query | db
+    const char *merge;    // mpi: gather | reduce
 
     int k;
     size_t nq_limit; // 0 = use all queries

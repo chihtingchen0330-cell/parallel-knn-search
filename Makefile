@@ -5,7 +5,11 @@ ifeq ($(shell uname -s),Darwin)
 else
   CC := gcc
 endif
-MPICC ?= mpicc
+ifeq ($(shell uname -s),Darwin)
+  MPICC := OMPI_CC=gcc-16 mpicc
+else
+  MPICC ?= mpicc
+endif
 
 # Apple Silicon uses -mcpu=native, x86 uses -march=native
 ifeq ($(shell uname -m),arm64)
@@ -34,7 +38,7 @@ INC    = -Isrc
 COMMON = src/common/vecio.c src/common/cli.c src/common/kernels.c
 HDRS   = $(wildcard src/common/*.h)
 
-TARGETS = $(BIN)/knn_serial $(BIN)/knn_omp $(BIN)/test_topk
+TARGETS = $(BIN)/knn_serial $(BIN)/knn_omp $(BIN)/knn_mpi $(BIN)/knn_hybrid $(BIN)/test_topk
 
 all: $(TARGETS)
 
@@ -49,6 +53,12 @@ $(BIN)/knn_omp: src/knn_omp.c $(COMMON) $(HDRS) | $(BIN)
 
 $(BIN)/test_topk: tests/test_topk.c src/common/topk.h | $(BIN)
 	$(CC) $(CFLAGS) $(INC) -o $@ tests/test_topk.c
+
+$(BIN)/knn_mpi: src/knn_mpi.c $(COMMON) $(HDRS) | $(BIN)
+	$(MPICC) $(CFLAGS) $(INC) -o $@ src/knn_mpi.c $(COMMON) $(LDLIBS)
+
+$(BIN)/knn_hybrid: src/knn_mpi.c $(COMMON) $(HDRS) | $(BIN)
+	$(MPICC) $(CFLAGS) -fopenmp $(INC) -o $@ src/knn_mpi.c $(COMMON) $(LDLIBS)
 
 test: all
 	BLAS=$(BLAS) ./tests/run_tests.sh
