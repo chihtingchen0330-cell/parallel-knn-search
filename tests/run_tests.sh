@@ -34,9 +34,10 @@ for s in query db; do
     if [[ ${BLAS:-1} == 1 ]]; then OMP_NUM_THREADS=4 check omp_${s}_gemm ./bin/knn_omp -s $s -m gemm; fi
 done
 
+MPIRUN="mpirun --oversubscribe"
 for r in gather reduce; do
-    check mpi_${r} mpirun -np 3 ./bin/knn_mpi -r $r -m blocked
-    OMP_NUM_THREADS=2 check hybrid_${r} mpirun -np 2 ./bin/knn_hybrid -r $r -m blocked
+    check mpi_${r} $MPIRUN -np 3 ./bin/knn_mpi -r $r -m blocked
+    OMP_NUM_THREADS=2 check hybrid_${r} $MPIRUN -np 2 ./bin/knn_hybrid -r $r -m blocked
 done
 
 if [[ $fail -ne 0 ]]; then echo "SOME TESTS FAILED"; exit 1; fi
