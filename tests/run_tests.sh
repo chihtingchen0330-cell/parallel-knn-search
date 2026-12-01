@@ -13,7 +13,7 @@ fail=0
 
 ./bin/test_topk || fail=1
 
-check() {  # check <name> <command...>
+check() {
     local name=$1; shift
     local out=results/tmp/${name}.ivecs
     echo "== $name"
@@ -21,7 +21,7 @@ check() {  # check <name> <command...>
     python3 tools/eval_recall.py "$out" ${DATA}_groundtruth.ivecs --k $K --min-recall 1.0 || fail=1
 }
 
-check serial_naive ./bin/knn_serial_naive
+for m in naive blocked; do check serial_$m ./bin/knn_serial -m $m; done
 
 if [[ $fail -ne 0 ]]; then echo "SOME TESTS FAILED"; exit 1; fi
 echo "ALL TESTS PASSED"

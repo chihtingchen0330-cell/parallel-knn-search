@@ -15,22 +15,23 @@ else
 endif
 
 CFLAGS = -O3 $(ARCH) -std=gnu11 -Wall -Wextra
+CFLAGS += -fopenmp-simd
 LDLIBS = -lm
 
 BIN    = bin
 INC    = -Isrc
-COMMON = src/common/vecio.c src/common/cli.c
+COMMON = src/common/vecio.c src/common/cli.c src/common/kernels.c
 HDRS   = $(wildcard src/common/*.h)
 
-TARGETS = $(BIN)/knn_serial_naive $(BIN)/test_topk
+TARGETS = $(BIN)/knn_serial $(BIN)/test_topk
 
 all: $(TARGETS)
 
 $(BIN):
 	mkdir -p $(BIN)
 
-$(BIN)/knn_serial_naive: src/knn_serial_naive.c $(COMMON) $(HDRS) | $(BIN)
-	$(CC) $(CFLAGS) $(INC) -o $@ src/knn_serial_naive.c $(COMMON) $(LDLIBS)
+$(BIN)/knn_serial: src/knn_serial.c $(COMMON) $(HDRS) | $(BIN)
+	$(CC) $(CFLAGS) $(INC) -o $@ src/knn_serial.c $(COMMON) $(LDLIBS)
 
 $(BIN)/test_topk: tests/test_topk.c src/common/topk.h | $(BIN)
 	$(CC) $(CFLAGS) $(INC) -o $@ tests/test_topk.c
