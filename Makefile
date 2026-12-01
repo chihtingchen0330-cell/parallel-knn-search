@@ -33,6 +33,11 @@ ifeq ($(BLAS),1)
   endif
 endif
 
+ifeq ($(BLAS),accelerate)
+  CFLAGS += -DKNN_USE_BLAS -DKNN_ACCELERATE
+  LDLIBS += -framework Accelerate
+endif
+
 BIN    = bin
 INC    = -Isrc
 COMMON = src/common/vecio.c src/common/cli.c src/common/kernels.c

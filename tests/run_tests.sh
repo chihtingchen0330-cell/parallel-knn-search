@@ -27,11 +27,11 @@ check() {
 
 for m in naive blocked; do check serial_$m ./bin/knn_serial -m $m; done
 
-if [[ ${BLAS:-1} == 1 ]]; then check serial_gemm ./bin/knn_serial -m gemm; fi
+if [[ ${BLAS:-1} != 0 ]]; then check serial_gemm ./bin/knn_serial -m gemm; fi
 
 for s in query db; do
     for m in naive blocked; do OMP_NUM_THREADS=4 check omp_${s}_$m ./bin/knn_omp -s $s -m $m; done
-    if [[ ${BLAS:-1} == 1 ]]; then OMP_NUM_THREADS=4 check omp_${s}_gemm ./bin/knn_omp -s $s -m gemm; fi
+    if [[ ${BLAS:-1} != 0 ]]; then OMP_NUM_THREADS=4 check omp_${s}_gemm ./bin/knn_omp -s $s -m gemm; fi
 done
 
 MPIRUN="mpirun --oversubscribe"

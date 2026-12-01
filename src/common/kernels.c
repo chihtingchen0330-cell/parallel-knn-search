@@ -3,7 +3,24 @@
 #include <stdio.h>
 #include <string.h>
 #ifdef KNN_USE_BLAS
+#ifdef KNN_ACCELERATE
+
+typedef enum
+{
+    CblasRowMajor = 101,
+    CblasColMajor = 102
+} CBLAS_ORDER;
+typedef enum
+{
+    CblasNoTrans = 111,
+    CblasTrans = 112
+} CBLAS_TRANSPOSE;
+void cblas_sgemm(CBLAS_ORDER order, CBLAS_TRANSPOSE ta, CBLAS_TRANSPOSE tb, int m, int n, int k,
+                 float alpha, const float *a, int lda, const float *b, int ldb,
+                 float beta, float *c, int ldc);
+#else
 #include <cblas.h>
+#endif
 #endif
 
 #define BLK_QB 64
@@ -14,7 +31,7 @@
 
 void knn_blas_single_thread(void)
 {
-#ifdef KNN_USE_BLAS
+#if defined(KNN_USE_BLAS) && !defined(KNN_ACCELERATE)
     openblas_set_num_threads(1);
 #endif
 }
