@@ -96,10 +96,10 @@ __global__ void select_kernel(const float *ip, int ld, int nb, const float *bnor
     int q = blockIdx.x, t = threadIdx.x;
     const float *row = ip + (size_t)q * ld;
     float qn = qnorm[q];
-    knn_pair_t thr = running[(size_t)q * kc + kc - 1]
+    knn_pair_t thr = running[(size_t)q * kc + kc - 1];
 
-        // 1. each thread keeps its own sorted top-kc over a strided slice
-        knn_pair_t loc[MAXKC];
+    // 1. each thread keeps its own sorted top-kc over a strided slice
+    knn_pair_t loc[MAXKC];
     for (int c = 0; c < kc; c++)
         loc[c] = knn_pair_t{FLT_MAX, INT_MAX};
     for (int i = t; i < nb; i += blockDim.x)
