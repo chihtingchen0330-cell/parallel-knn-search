@@ -40,5 +40,9 @@ for r in gather reduce; do
     OMP_NUM_THREADS=2 check hybrid_${r} $MPIRUN -np 2 ./bin/knn_hybrid -r $r -m blocked
 done
 
+if [[ -x ./bin/knn_cuda ]] && nvidia-smi >/dev/null 2>&1; then
+    check cuda ./bin/knn_cuda
+fi
+
 if [[ $fail -ne 0 ]]; then echo "SOME TESTS FAILED"; exit 1; fi
 echo "ALL TESTS PASSED"
