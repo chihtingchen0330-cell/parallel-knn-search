@@ -4,47 +4,60 @@
 
 CSCI 596 final project, Fall 2026 · Chih-Ting Chen
 
-Exact (brute-force) top-k nearest-neighbor search over large vector datasets,
-parallelized step by step from an optimized serial kernel to hybrid
-MPI + OpenMP and GPU versions, with scaling analysis on USC CARC.
+Finding the top-k most similar vectors in a large dataset, using OpenMP, MPI, and CUDA.
+
+## Overview
+
+I started from a plain brute-force search and made it faster one step at a time:
+
+1. **Serial**: rewrote the distance computation so most of the work becomes a matrix multiply, then used cache blocking and BLAS GEMM.
+2. **OpenMP**: split the work across threads, either by queries or by the database.
+3. **MPI**: each process holds one part of the database, and the partial top-k results are merged at the end.
+4. **Hybrid**: MPI across processes and OpenMP inside each one.
+5. **CUDA**: cuBLAS for the matrix multiply and my own kernel to pick the top-k.
+
+Every version returns the same exact answer, checked on the SIFT1M benchmark (1 million vectors). I'm now running scaling experiments on USC CARC.
+
+I also compared exact search with an approximate method, FAISS HNSW. Approximate search is much faster if a few mistakes are OK, but as recall gets close to 100%, it is barely faster than exact search.
+
+![Exact vs approximate search](figs/mac_faiss.png)
 
 ## Motivation
 
-I previously built a RAG pipeline on top of a vector database, where vector
-search was a black box. This project explores how exact k-NN search works at a
-lower level and how to make it fast through parallelization.
+In a previous RAG project, I used a vector database, but the search part was a black box to me. I wanted to understand how it works and how to make it fast.
 
-Vector databases usually rely on approximate indexes for speed, which can miss
-the true nearest neighbors. Exact search always returns the correct answer and
-is the ground truth used to evaluate approximate methods, but its cost grows
-linearly with the dataset. Tree-style space-partitioning indexes do not rescue
-it in high dimensions: they degrade to a linear scan (Weber et al., 1998), much
-as linked-list cells in molecular dynamics lose their advantage beyond 3D. So
-the path to fast exact search is parallelism.
+Most vector databases use approximate search. It is fast, but it can miss the true nearest neighbors. Exact search always gives the right answer, but it has to compare the query with every vector in the dataset. Tree-based indexes don't help much in high dimensions (Weber et al., 1998), similar to how linked-list cells in our MD code stop helping beyond 3D. So the way to make exact search fast is parallel computing.
 
-## Roadmap
+## Quick start
 
-- [ ] Common library (vector I/O, top-k heap), synthetic data with exact ground truth, recall checker
-- [ ] Optimized serial: norm decomposition, cache blocking, SIMD, BLAS GEMM; roofline analysis
-- [ ] OpenMP: query-parallel vs database-parallel strategies, thread affinity
-- [ ] MPI: sharded database, MPI-IO, top-k merge (gather vs custom reduction)
-- [ ] Hybrid MPI + OpenMP with communication/computation overlap
-- [ ] CUDA kernel and multi-GPU (MPI + CUDA)
-- [ ] Strong/weak scaling experiments on CARC
-- [ ] Comparison with FAISS (exact throughput, HNSW recall)
+```bash
+make            # build CPU versions (serial, OpenMP, MPI, hybrid)
+make test       # verify every version against exact ground truth
+make cuda       # build the GPU version (on a GPU node)
+
+./data/download_sift.sh
+./bin/knn_serial -m gemm -b data/sift/sift_base.fvecs -q data/sift/sift_query.fvecs -k 10 -n 1000
+```
 
 ## Repository layout
 
 ```
 src/common/     shared code: vector I/O, top-k heap, distance kernels
-src/knn_*.c     one file per implementation
+src/knn_*.c     one file per implementation (serial, omp, mpi); knn_cuda.cu for GPU
 data/           dataset generation / download scripts (data itself is not committed)
-tools/          recall evaluation
-tests/          correctness tests
-scripts/        Slurm job scripts for CARC
-analysis/       plotting
-docs/           references and design notes
+tools/          recall evaluation, result parsing
+tests/          correctness tests (run by `make test` and GitHub Actions)
+scripts/        benchmark runners and Slurm job scripts for CARC
+analysis/       plotting and FAISS comparison
+figs/           result figures
 ```
+
+## Next steps
+
+- Multi-node strong and weak scaling on CARC
+- Multi-GPU search (MPI + CUDA)
+- Splitting a single query across GPU blocks to reduce single-query latency
+- Overlapping MPI communication with computation
 
 ## References
 
