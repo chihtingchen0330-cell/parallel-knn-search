@@ -52,13 +52,6 @@ analysis/       plotting and FAISS comparison
 figs/           result figures
 ```
 
-## Next steps
-
-- Multi-node strong and weak scaling on CARC
-- Multi-GPU search (MPI + CUDA)
-- Splitting a single query across GPU blocks to reduce single-query latency
-- Overlapping MPI communication with computation
-
 ## References
 
 1. P. Lewis et al., "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks," NeurIPS 2020.
