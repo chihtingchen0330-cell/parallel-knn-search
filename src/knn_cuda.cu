@@ -240,45 +240,37 @@ int main(int argc, char **argv)
     const float one = 1.0f, zero = 0.0f;
 
     // one full search on the GPU: copy queries, norms, then gemm + select per tile
-    auto gpu_search = [&]()
-    {
+    auto gpu_search = [&]() {
         CUDA_CHECK(cudaMemcpy(d_query, query, nq * d * sizeof(float), cudaMemcpyHostToDevice));
         norms_kernel<<<(nq + 255) / 256, 256>>>(d_query, nq, d, d_qnorm);
         init_lists<<<(nq * kc + 255) / 256, 256>>>(d_lists, nq * kc);
-        for (size_t q0 = 0; q0 < nq; q0 += QB)
-        {
+        for (size_t q0 = 0; q0 < nq; q0 += QB) {
             int qn = (int)(nq - q0 < QB ? nq - q0 : QB);
             // small batch: split each query over S blocks and use bigger database chunks
             int S = 1;
             size_t chunk = (size_t)32768 < n ? (size_t)32768 : n;
-            if (split)
-            {
-                while (S < smax && (long long)S * qn < 4LL * prop.multiProcessorCount)
-                    S *= 2;
-                if (S > 1)
-                    chunk = IPBUF / qn < n ? IPBUF / qn : n;
+            if (split) {
+                while (S < smax && (long long)S * qn < 4LL * prop.multiProcessorCount) S *= 2;
+                if (S > 1) chunk = IPBUF / qn < n ? IPBUF / qn : n;
             }
-            hunk = IPBUF / qn < n ? IPBUF / qn : n;
-        }
-        for (size_t i0 = 0; i0 < n; i0 += chunk)
-        {
-            int nb = (int)(n - i0 < chunk ? n - i0 : chunk);
-            // row-major ip (qn x nb) = Q (qn x d) * B^T, written as column-major B^T * Q
-            CUBLAS_CHECK(cublasSgemm(handle, CUBLAS_OP_T, CUBLAS_OP_N, nb, qn, d, &one,
-                                     d_base + i0 * d, d, d_query + q0 * d, d, &zero, d_ip, nb));
-            dim3 grid(qn, S);
-            select_kernel<<<grid, THREADS, shmem>>>(d_ip, nb, nb, d_bnorm + i0, d_qnorm + q0,
-                                                    (int)i0, d_lists + q0 * kc, d_partial, kc);
-            CUDA_CHECK(cudaGetLastError());
-            if (S > 1)
-            {
-                merge_partials<<<qn, S, (size_t)S * kc * sizeof(knn_pair_t)>>>(
-                    d_partial, d_lists + q0 * kc, kc);
+            for (size_t i0 = 0; i0 < n; i0 += chunk) {
+                int nb = (int)(n - i0 < chunk ? n - i0 : chunk);
+                // row-major ip (qn x nb) = Q (qn x d) * B^T, written as column-major B^T * Q
+                CUBLAS_CHECK(cublasSgemm(handle, CUBLAS_OP_T, CUBLAS_OP_N, nb, qn, d, &one,
+                                         d_base + i0 * d, d, d_query + q0 * d, d, &zero, d_ip, nb));
+                dim3 grid(qn, S);
+                select_kernel<<<grid, THREADS, shmem>>>(d_ip, nb, nb, d_bnorm + i0, d_qnorm + q0,
+                                                        (int)i0, d_lists + q0 * kc, d_partial, kc);
                 CUDA_CHECK(cudaGetLastError());
+                if (S > 1) {
+                    merge_partials<<<qn, S, (size_t)S * kc * sizeof(knn_pair_t)>>>(
+                        d_partial, d_lists + q0 * kc, kc);
+                    CUDA_CHECK(cudaGetLastError());
+                }
             }
         }
-    } CUDA_CHECK(cudaMemcpy(pairs, d_lists, nq * kc * sizeof(knn_pair_t), cudaMemcpyDeviceToHost));
-};
+        CUDA_CHECK(cudaMemcpy(pairs, d_lists, nq * kc * sizeof(knn_pair_t), cudaMemcpyDeviceToHost));
+    };
 
 // warm-up: the first run pays one-time costs (kernel loading, cuBLAS setup)
 gpu_search();
