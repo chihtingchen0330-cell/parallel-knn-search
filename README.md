@@ -16,11 +16,52 @@ I started from a plain brute-force search and made it faster one step at a time:
 4. **Hybrid**: MPI across processes and OpenMP inside each one.
 5. **CUDA**: cuBLAS for the matrix multiply and my own kernel to pick the top-k.
 
-Every version returns the same exact answer, checked on the SIFT1M benchmark (1 million vectors). I'm now running scaling experiments on USC CARC.
+Every version returns the same exact answer, checked on the SIFT1M benchmark (1 million vectors). I ran the scaling experiments on USC CARC.
 
 I also compared exact search with an approximate method, FAISS HNSW. Approximate search is about 13× faster at 97% recall, but as recall gets close to 100%, the advantage shrinks to under 2×.
 
 ![Exact vs approximate search](figs/mac_faiss.png)
+
+## Results
+
+All numbers are medians of 3 runs on SIFT1M (1 million vectors, 128 dimensions, k = 10).
+
+### Single core
+
+![Serial kernels](figs/mac_kernels.png)
+
+Turning the distance computation into a matrix multiply (BLAS GEMM) made single-core search 8.7× faster than the plain loop (Apple M-series laptop).
+
+### One CARC node, up to 32 cores
+
+![Strong scaling on CARC](figs/carc_scaling.png)
+
+Database-parallel OpenMP and MPI both reach about 22× on 32 cores. Query-parallel OpenMP stops at 15×: 1,000 queries in chunks of 64 give only 16 chunks, so half of the 32 threads have nothing to do.
+
+![MPI breakdown on one node](figs/carc_mpi_breakdown.png)
+
+### Multiple nodes
+
+![MPI across 1, 2, 4 nodes](figs/carc_multi_mpi_breakdown.png)
+
+With 8 ranks per node and 10,000 queries, search time drops from 5.9 s on 1 node to 1.8 s on 4 nodes. Communication stays under 1% of the time, but the merge method matters as ranks grow: gathering all results on rank 0 takes 36 ms at 32 ranks, while the tree reduction takes 13 ms.
+
+### GPU
+
+![GPU vs CPU by batch size](figs/carc_a100_batch.png)
+
+On an NVIDIA A100, large batches run at about 25,000 queries/s, around 11× an 8-core CPU. At first, a single query took 9.7 ms because only one thread block worked on it. Splitting each query across many blocks brought it down to 1.2 ms. For 1,000 or more queries both GPU versions run the same code, so the gap at 1,000 is run-to-run noise.
+
+### Notes on measurement
+
+- On CARC, OpenBLAS ignored the single-thread setting, so unpinned "serial" runs used about 7 cores. All scaling baselines use single-core runs pinned with `OMP_PLACES` or `--bind-to core`.
+- GPU timings exclude one warm-up run, which pays one-time setup costs such as loading kernels.
+
+## Future work
+
+- Multi-GPU search (MPI + CUDA)
+- Overlapping MPI communication with computation
+- Datasets larger than GPU memory
 
 ## Motivation
 
