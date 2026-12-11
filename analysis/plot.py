@@ -74,6 +74,9 @@ def scaling_series(rows, impl):
 
 
 def plot_scaling(rows, out):
+    impls = ("omp_query", "omp_db", "mpi_gather", "mpi_reduce")
+    if not any(len(scaling_series(rows, i)[0]) > 1 for i in impls):
+        return
     panels = [("OpenMP threads", [("omp_query", "query-parallel"), ("omp_db", "database-parallel")]),
               ("MPI ranks", [("mpi_gather", "gather merge"), ("mpi_reduce", "reduce merge")])]
     fig, axes = plt.subplots(1, 2, figsize=(10, 4), sharey=True)
@@ -155,6 +158,38 @@ def plot_breakdown(rows, out):
     plt.close(fig)
 
 
+def plot_batch(rows, out):
+    # throughput vs batch size (queries per call): GPU vs multi-core CPU
+    series = [("cuda", "GPU", BLUE), ("omp_db", "CPU", ORANGE)]
+    if not any(r["impl"] == "cuda" for r in rows):
+        return
+    fig, ax = plt.subplots(figsize=(6.5, 4))
+    for impl, name, color in series:
+        nqs = sorted({int(r["nq"]) for r in rows if r["impl"] == impl})
+        if not nqs:
+            continue
+        threads = next(r["threads"] for r in rows if r["impl"] == impl)
+        label = f"{name} ({threads} threads)" if impl != "cuda" else name
+        qps = [n / med(rows, "t_search", impl=impl, nq=n) for n in nqs]
+        ax.plot(nqs, qps, "-o", color=color, lw=2, ms=6, label=label,
+                markeredgecolor="white", markeredgewidth=1.5)
+        ax.annotate(f"{qps[-1]:,.0f}", (nqs[-1], qps[-1]), xytext=(6, 0),
+                    textcoords="offset points", va="center", color=INK)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    xs = sorted({int(r["nq"])
+                for r in rows if r["impl"] in ("cuda", "omp_db")})
+    ax.set_xticks(xs, [f"{x:,}" for x in xs])
+    ax.minorticks_off()
+    ax.set_xlabel("queries per batch")
+    ax.set_ylabel("queries / s (log)")
+    ax.legend(loc="upper left")
+    ax.set_title("Throughput vs batch size", loc="left", color=INK)
+    fig.tight_layout()
+    fig.savefig(out)
+    plt.close(fig)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("csv")
@@ -167,6 +202,7 @@ def main():
     plot_kernels(rows, f"{a.outdir}/{a.prefix}_kernels.png")
     plot_scaling(rows, f"{a.outdir}/{a.prefix}_scaling.png")
     plot_breakdown(rows, f"{a.outdir}/{a.prefix}_mpi_breakdown.png")
+    plot_batch(rows, f"{a.outdir}/{a.prefix}_batch.png")
     print(f"figures written to {a.outdir}/")
 
 
