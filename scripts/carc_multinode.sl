@@ -1,3 +1,4 @@
+#!/bin/bash
 # Multi-node MPI on CARC: 8 ranks per node on 1, 2, 4 nodes, gather vs reduce merge
 #   sbatch scripts/carc_multinode.sl
 #SBATCH --job-name=knn-multi

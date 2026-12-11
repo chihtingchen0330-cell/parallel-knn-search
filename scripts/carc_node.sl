@@ -1,3 +1,4 @@
+#!/bin/bash
 # Single-node scaling on CARC: serial kernels, OpenMP, MPI, hybrid (up to 32 cores)
 #   sbatch scripts/carc_node.sl
 #SBATCH --job-name=knn-node
