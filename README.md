@@ -38,6 +38,8 @@ Turning the distance computation into a matrix multiply (BLAS GEMM) made single-
 
 Database-parallel OpenMP and MPI both reach about 22× on 32 cores. Query-parallel OpenMP stops at 15×: 1,000 queries in chunks of 64 give only 16 chunks, so half of the 32 threads have nothing to do.
 
+Hybrid MPI + OpenMP (4 ranks × 8 threads) lands in between: 0.185 s, compared with 0.160 s for OpenMP and 0.204 s for MPI on 32 cores.
+
 ![MPI breakdown on one node](figs/carc_mpi_breakdown.png)
 
 ### Multiple nodes
