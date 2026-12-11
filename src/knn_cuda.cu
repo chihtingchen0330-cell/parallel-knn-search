@@ -255,64 +255,66 @@ int main(int argc, char **argv)
             {
                 while (S < smax && (long long)S * qn < 4LL * prop.multiProcessorCount)
                     S *= 2;
-                chunk = IPBUF / qn < n ? IPBUF / qn : n;
-            }
-            for (size_t i0 = 0; i0 < n; i0 += chunk)
-            {
-                int nb = (int)(n - i0 < chunk ? n - i0 : chunk);
-                // row-major ip (qn x nb) = Q (qn x d) * B^T, written as column-major B^T * Q
-                CUBLAS_CHECK(cublasSgemm(handle, CUBLAS_OP_T, CUBLAS_OP_N, nb, qn, d, &one,
-                                         d_base + i0 * d, d, d_query + q0 * d, d, &zero, d_ip, nb));
-                dim3 grid(qn, S);
-                select_kernel<<<grid, THREADS, shmem>>>(d_ip, nb, nb, d_bnorm + i0, d_qnorm + q0,
-                                                        (int)i0, d_lists + q0 * kc, d_partial, kc);
-                CUDA_CHECK(cudaGetLastError());
                 if (S > 1)
-                {
-                    merge_partials<<<qn, S, (size_t)S * kc * sizeof(knn_pair_t)>>>(
-                        d_partial, d_lists + q0 * kc, kc);
-                    CUDA_CHECK(cudaGetLastError());
-                }
+                    chunk = IPBUF / qn < n ? IPBUF / qn : n;
+            }
+            hunk = IPBUF / qn < n ? IPBUF / qn : n;
+        }
+        for (size_t i0 = 0; i0 < n; i0 += chunk)
+        {
+            int nb = (int)(n - i0 < chunk ? n - i0 : chunk);
+            // row-major ip (qn x nb) = Q (qn x d) * B^T, written as column-major B^T * Q
+            CUBLAS_CHECK(cublasSgemm(handle, CUBLAS_OP_T, CUBLAS_OP_N, nb, qn, d, &one,
+                                     d_base + i0 * d, d, d_query + q0 * d, d, &zero, d_ip, nb));
+            dim3 grid(qn, S);
+            select_kernel<<<grid, THREADS, shmem>>>(d_ip, nb, nb, d_bnorm + i0, d_qnorm + q0,
+                                                    (int)i0, d_lists + q0 * kc, d_partial, kc);
+            CUDA_CHECK(cudaGetLastError());
+            if (S > 1)
+            {
+                merge_partials<<<qn, S, (size_t)S * kc * sizeof(knn_pair_t)>>>(
+                    d_partial, d_lists + q0 * kc, kc);
+                CUDA_CHECK(cudaGetLastError());
             }
         }
-        CUDA_CHECK(cudaMemcpy(pairs, d_lists, nq * kc * sizeof(knn_pair_t), cudaMemcpyDeviceToHost));
-    };
+    } CUDA_CHECK(cudaMemcpy(pairs, d_lists, nq * kc * sizeof(knn_pair_t), cudaMemcpyDeviceToHost));
+};
 
-    // warm-up: the first run pays one-time costs (kernel loading, cuBLAS setup)
-    gpu_search();
-    t0 = wall_time();
-    gpu_search();
+// warm-up: the first run pays one-time costs (kernel loading, cuBLAS setup)
+gpu_search();
+t0 = wall_time();
+gpu_search();
 
-    // exact refinement on the CPU, same code as every other version
-    for (size_t q = 0; q < nq; q++)
-    {
-        topk_init(&heaps[q], pairs + q * kc, kc);
-        heaps[q].size = kc;
-    }
-    knn_refine(base, 0, query, nq, d, heaps);
-    for (size_t q = 0; q < nq; q++)
-        for (int j = 0; j < k; j++)
-            ids[q * k + j] = heaps[q].a[j].id;
-    double t_search = wall_time() - t0;
+// exact refinement on the CPU, same code as every other version
+for (size_t q = 0; q < nq; q++)
+{
+    topk_init(&heaps[q], pairs + q * kc, kc);
+    heaps[q].size = kc;
+}
+knn_refine(base, 0, query, nq, d, heaps);
+for (size_t q = 0; q < nq; q++)
+    for (int j = 0; j < k; j++)
+        ids[q * k + j] = heaps[q].a[j].id;
+double t_search = wall_time() - t0;
 
-    if (args.out_path && ivecs_write(args.out_path, ids, nq, k) != 0)
-        return 1;
+if (args.out_path && ivecs_write(args.out_path, ids, nq, k) != 0)
+    return 1;
 
-    knn_report_t r = {"cuda", "gemm", n, nq, d, k, 1, 1, t_load, t_search, 0.0, t_index};
-    knn_print_report(&r);
+knn_report_t r = {"cuda", "gemm", n, nq, d, k, 1, 1, t_load, t_search, 0.0, t_index};
+knn_print_report(&r);
 
-    cublasDestroy(handle);
-    cudaFree(d_base);
-    cudaFree(d_bnorm);
-    cudaFree(d_query);
-    cudaFree(d_qnorm);
-    cudaFree(d_ip);
-    cudaFree(d_lists);
-    cudaFree(d_partial);
-    free(base);
-    free(query);
-    free(pairs);
-    free(heaps);
-    free(ids);
-    return 0;
+cublasDestroy(handle);
+cudaFree(d_base);
+cudaFree(d_bnorm);
+cudaFree(d_query);
+cudaFree(d_qnorm);
+cudaFree(d_ip);
+cudaFree(d_lists);
+cudaFree(d_partial);
+free(base);
+free(query);
+free(pairs);
+free(heaps);
+free(ids);
+return 0;
 }
