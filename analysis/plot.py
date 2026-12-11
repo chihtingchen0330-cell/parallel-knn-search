@@ -10,7 +10,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 # colors and inks (fixed order: series 1 = blue, series 2 = orange)
-BLUE, ORANGE = "#257de0", "#f47230"
+BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
 INK, INK2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 NEUTRAL = "#9c9c9c"  # single non-categorical series
 
@@ -159,8 +159,9 @@ def plot_breakdown(rows, out):
 
 
 def plot_batch(rows, out):
-    # throughput vs batch size (queries per call): GPU vs multi-core CPU
-    series = [("cuda", "GPU", BLUE), ("omp_db", "CPU", ORANGE)]
+    # throughput vs batch size: GPU (with and without splitting small batches) vs CPU
+    series = [("cuda", "GPU", BLUE), ("omp_db", "CPU", ORANGE),
+              ("cuda_nosplit", "GPU, one block per query", AQUA)]
     if not any(r["impl"] == "cuda" for r in rows):
         return
     fig, ax = plt.subplots(figsize=(6.5, 4))
@@ -168,13 +169,11 @@ def plot_batch(rows, out):
         nqs = sorted({int(r["nq"]) for r in rows if r["impl"] == impl})
         if not nqs:
             continue
-        threads = next(r["threads"] for r in rows if r["impl"] == impl)
-        label = f"{name} ({threads} threads)" if impl != "cuda" else name
+        if impl == "omp_db":
+            name += f" ({next(r['threads'] for r in rows if r['impl'] == impl)} threads)"
         qps = [n / med(rows, "t_search", impl=impl, nq=n) for n in nqs]
-        ax.plot(nqs, qps, "-o", color=color, lw=2, ms=6, label=label,
+        ax.plot(nqs, qps, "-o", color=color, lw=2, ms=6, label=name,
                 markeredgecolor="white", markeredgewidth=1.5)
-        ax.annotate(f"{qps[-1]:,.0f}", (nqs[-1], qps[-1]), xytext=(6, 0),
-                    textcoords="offset points", va="center", color=INK)
     ax.set_xscale("log")
     ax.set_yscale("log")
     xs = sorted({int(r["nq"])
