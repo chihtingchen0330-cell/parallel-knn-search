@@ -18,7 +18,7 @@ I started from a plain brute-force search and made it faster one step at a time:
 
 Every version returns the same exact answer, checked on the SIFT1M benchmark (1 million vectors). I'm now running scaling experiments on USC CARC.
 
-I also compared exact search with an approximate method, FAISS HNSW. Approximate search is much faster if a few mistakes are OK, but as recall gets close to 100%, it is barely faster than exact search.
+I also compared exact search with an approximate method, FAISS HNSW. Approximate search is about 13× faster at 97% recall, but as recall gets close to 100%, the advantage shrinks to under 2×.
 
 ![Exact vs approximate search](figs/mac_faiss.png)
 
